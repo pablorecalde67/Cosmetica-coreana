@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { updateItem, MEDIA_DIR } from './store.js';
 import { publishItem } from './meta.js';
-import { config, isMetaConfigured, isPerfumesAccountConfigured } from './config.js';
+import { isMetaConfigured } from './config.js';
 import { checkProductImage } from './imageVision.js';
 
 // Cotización fija y margen fijo, cargados a mano por el dueño del negocio
@@ -64,30 +64,11 @@ export function hasRealText(text) {
   return letters.length >= 8;
 }
 
-// Decide a qué marca/cuenta de Instagram va cada contenido. Por defecto todo
-// va a K-Beauty; si el texto del mensaje contiene la palabra "perfume" (o
-// "perfumes"), se publica en la cuenta de Perfumes Árabes en su lugar, y esa
-// palabra se saca del texto final (era solo una marca para el enrutamiento,
-// no algo para mostrar en el posteo).
-function resolveAccount(caption) {
-  const match = (caption || '').match(/\bperfumes?\b/i);
-  if (!match) {
-    return { label: 'K-Beauty', account: undefined, configured: isMetaConfigured() };
-  }
-  const cleanCaption = (caption.slice(0, match.index) + caption.slice(match.index + match[0].length))
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  return {
-    label: 'Perfumes',
-    cleanCaption,
-    account: {
-      pageId: config.metaPerfumesPageId,
-      igUserId: config.metaPerfumesIgUserId,
-      hashtags: config.perfumesHashtags,
-    },
-    configured: isPerfumesAccountConfigured(),
-  };
+// Todo el contenido entrante se concentra en una única cuenta/dirección
+// (K-Beauty, @kbeautycde) - pedido explícito del dueño (2026-11-29) de dejar
+// de repartir publicaciones entre cuentas separadas.
+function resolveAccount() {
+  return { label: 'K-Beauty', account: undefined, configured: isMetaConfigured() };
 }
 
 // Flujo completo sin intervención humana: si el mensaje trae un precio en
@@ -154,8 +135,8 @@ export async function autoPriceAndPublish(item, { notifyOwner } = {}) {
 
   const ars = usdToFinalArs(usd);
   const captionForRouting = item.caption || visionText || '';
-  const routed = resolveAccount(captionForRouting);
-  let finalDescription = routed.cleanCaption || captionForRouting;
+  const routed = resolveAccount();
+  let finalDescription = captionForRouting;
 
   // Si lo que llegó por WhatsApp no alcanza a ser una descripción real (vacío,
   // o solo el precio suelto tipo "$40"), usamos lo que la IA identificó en la

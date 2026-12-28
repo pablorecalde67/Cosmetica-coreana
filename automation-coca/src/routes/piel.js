@@ -7,6 +7,17 @@ import { config } from '../config.js';
 
 const router = Router();
 
+// Comisión del 35% sobre el precio de catálogo (pedido explícito del dueño,
+// 2026-12-23) - la misma que se aplica en Instagram/TikTok, para que el
+// precio que ve la clienta acá sea siempre el mismo que vio en la red
+// social, y para no vender al costo cuando el pedido se hace directo en el
+// sitio. El precio crudo de /productos.html (admin) no se toca - ese es el
+// costo de base que gestiona el dueño.
+const COMMISSION_RATE = 1.35;
+function withCommission(price) {
+  return Math.round((Number(price) || 0) * COMMISSION_RATE);
+}
+
 router.get('/sitio', (req, res) => {
   res.json(getSite());
 });
@@ -21,7 +32,7 @@ router.get('/productos', (req, res) => {
     name: p.name,
     description: p.description,
     image: p.image,
-    price: p.price,
+    price: withCommission(p.price),
     brand: p.brand || '',
   }));
   res.json({ productos });
@@ -56,6 +67,9 @@ router.post('/analizar', async (req, res) => {
 
   try {
     const result = await analyzeSkin({ base64Image: decoded.data, mediaType: decoded.mediaType });
+    if (Array.isArray(result.recommendations)) {
+      result.recommendations = result.recommendations.map((p) => ({ ...p, price: withCommission(p.price) }));
+    }
     res.json(result);
   } catch (err) {
     res.status(502).json({ error: err.message });
@@ -82,7 +96,7 @@ router.post('/pedido', (req, res) => {
   for (const id of productIds) {
     const p = getProduct(id);
     if (p && p.active !== false) {
-      products.push({ id: p.id, name: p.name, price: p.price });
+      products.push({ id: p.id, name: p.name, price: withCommission(p.price) });
     }
   }
   if (products.length === 0) {

@@ -51,7 +51,7 @@ $('btn-start').addEventListener('click', () => showScreen('screen-consent'));
 // ---------- Home → Catálogo directo (sin selfie) ----------
 // Pedido explícito del dueño: la selfie tiene que ser una opción, no un
 // paso obligatorio para poder ver qué hay y el precio.
-$('btn-browse').addEventListener('click', async () => {
+async function abrirCatalogoDirecto() {
   const btn = $('btn-browse');
   btn.disabled = true;
   const original = btn.textContent;
@@ -77,7 +77,16 @@ $('btn-browse').addEventListener('click', async () => {
     btn.disabled = false;
     btn.textContent = original;
   }
-});
+}
+$('btn-browse').addEventListener('click', abrirCatalogoDirecto);
+
+// Si el link trae ?ver=catalogo (pensado para el link de la bio de
+// Instagram), va directo a precios sin pasar por la pantalla de inicio: la
+// idea es que quien venga de un cartel/historia con un precio puntual
+// llegue al catálogo, no a "sacate una selfie".
+if (new URLSearchParams(location.search).get('ver') === 'catalogo') {
+  abrirCatalogoDirecto();
+}
 
 $('chk-consent').addEventListener('change', (e) => {
   $('btn-open-camera').disabled = !e.target.checked;
